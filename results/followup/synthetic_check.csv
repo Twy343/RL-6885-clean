@@ -1,0 +1,4 @@
+rule,expected,estimated,expected_ties,estimated_ties
+full,-0.625,-0.625,-0.5625,-0.5625
+exclude,0.5,0.5,0.5625,0.5625
+chronological,0.0,0.0,0.0,0.0

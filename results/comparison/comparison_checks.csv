@@ -1,0 +1,3 @@
+study,decisions,endpoints,primary_checks,max_primary_error,secondary_checks,max_secondary_error
+h,241920,17,102,5.2345280887600154e-15,1620,7.105427357601002e-15
+i,27648,12,72,1.3322676295501878e-14,1296,7.105427357601002e-15

@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+slurm-*.out
+*.zip
+.DS_Store
