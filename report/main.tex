@@ -28,13 +28,12 @@
 \twocolumn[
 \icmltitle{When More Validation Selects a Worse Replay Schedule}
 \begin{icmlauthorlist}
-\AuthorLine
+{\renewcommand{\textsuperscript}[1]{}\AuthorLine}
 \end{icmlauthorlist}
 \icmlaffiliation{cu}{Columbia University, New York, NY, USA}
 \icmlkeywords{Reinforcement learning, prioritized replay, model selection, planning}
 \vskip 0.3in
 ]
-\printAffiliationsAndNotice{}
 
 \begin{abstract}
 A planner can prioritize Bellman backups by predicting the next start state from past requests. Sampling validation starts from the same records can reward a prediction even under independent uniform demand. In a tabular planning problem, increasing validation from 16 to 256 tasks raised the probability of selecting the weaker schedule from 72.6\% to 99.6\%, at a cost of 0.01\% of held-out return. An equal-size deletion test isolates the effect of the record used to predict the start. A model fitted at one history length predicts opposite rankings on two graphs at a longer length. Excluding the copied record helps under uniform demand, hurts under concentrated demand, and has little measurable impact when the candidate schedules perform nearly equally.
@@ -251,14 +250,28 @@ A useful next experiment would give each planner the same time budget, including
 
 Validation can reward a forecast simply because the evaluator reuses the record that produced it. More tasks sharpened this error. Longer histories diluted it and changed rankings as predicted, but the gain in deployment remained uncertain. Report score error, decision frequency and held-out cost separately. Where feasible, score frozen plans at the next actual request and retain fixed schedules as baselines.
 
+\section{AI Usage}
+
+The experimental design and literature review was primarily my own, with input from
+ChatGPT to refine the methodology. ChatGPT
+assisted with code implementation,
+debugging, numerical verification, and
+figure generation. ChatGPT also assisted with improving the
+grammar, clarity, and flow of the report and formatting the
+manuscript in \LaTeX{}.
+
+\section{Github Repo}
+
+https://github.com/Twy343/RL-6885-project
+
 \clearpage
 \urlstyle{same}
 \bibliography{paper}
 \bibliographystyle{icml2026}
 
-\appendix
-\section{Team Contributions}
-\TeamStatement
+% \appendix
+% \section{Team Contributions}
+% \TeamStatement
 
 \input{appendix}
 \end{document}
