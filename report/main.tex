@@ -1,0 +1,264 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{xurl}
+\usepackage[hyperfootnotes=false]{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage[preprint]{icml2026}
+\input{authors}
+\definecolor{Ink}{HTML}{172D3D}
+\definecolor{Muted}{HTML}{596677}
+\definecolor{Rust}{HTML}{AC441B}
+\definecolor{Link}{HTML}{165E87}
+\hypersetup{colorlinks=true,linkcolor=Link,citecolor=Link,urlcolor=Link,
+  pdftitle={When More Validation Selects a Worse Replay Schedule}}
+\icmltitlerunning{When More Validation Selects a Worse Replay Schedule}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\makeatletter
+\newcommand{\tablerows}[1]{\@@input assets/#1.tex }
+\def\icmlcorrespondingauthor@text{\ContactName}
+\renewcommand{\ICML@preprint}{\textit{Reinforcement Learning, Columbia University. Course project.}}
+\makeatother
+
+\begin{document}
+\twocolumn[
+\icmltitle{When More Validation Selects a Worse Replay Schedule}
+\begin{icmlauthorlist}
+\AuthorLine
+\end{icmlauthorlist}
+\icmlaffiliation{cu}{Columbia University, New York, NY, USA}
+\icmlkeywords{Reinforcement learning, prioritized replay, model selection, planning}
+\vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+A planner can prioritize Bellman backups by predicting the next start state from past requests. Sampling validation starts from the same records can reward a prediction even under independent uniform demand. In a tabular planning problem, increasing validation from 16 to 256 tasks raised the probability of selecting the weaker schedule from 72.6\% to 99.6\%, at a cost of 0.01\% of held-out return. An equal-size deletion test isolates the effect of the record used to predict the start. A model fitted at one history length predicts opposite rankings on two graphs at a longer length. Excluding the copied record helps under uniform demand, hurts under concentrated demand, and has little measurable impact when the candidate schedules perform nearly equally.
+\end{abstract}
+
+\section{Introduction}
+
+A service has to repair a routing policy after its costs change. Before the next request arrives, should it update states where two actions nearly tied, or those it expects to visit next? We study this decision as \emph{advance replay}, scheduling model-based Bellman backups while the start of the next episode is hidden.
+
+Historical requests offer a convenient way to evaluate the schedules. A planner might predict the next start by finding the last time the current request occurred and copying its successor. An evaluator might sample a successor from all such occurrences. Figure~\ref{fig:example} shows why this can reward a prediction that has no information about the future. Both procedures use only the past. The predicted start is overrepresented because the copied transition can be drawn again.
+
+\input{example}
+
+This dependence makes two ways of collecting more data behave differently. Adding independent validation tasks estimates the same evaluation target more precisely. Extending each task's history changes how often a sampled restart coincides with the prediction. Our experiments manipulate both quantities and measure the value of the resulting decisions on fresh tasks.
+
+We isolate record identity from recency, predict which rankings will change with history length, and test those predictions on new layouts. We then vary the request process and replay priorities to ask when correcting an evaluation error improves deployment.
+
+\section{Background and Related Work}
+
+\paragraph{What to replay.}
+Prioritized sweeping directs updates toward states affected by changes in value \citep{moore93sweeping,dai2007queue}. Expected value of backup (EVB) combines the expected number of visits to a state with the gain from changing the action there \citep{mattar18replay}. \citet{sagiv2025goals} consider uncertainty about future goals. We keep the same rewards across starts and vary the planner's belief about where the next episode will begin.
+
+\paragraph{How to choose a schedule.}
+\citet{ying2023reuse} analyze bias from reusing data in importance-weighted off-policy learning. Our example involves no importance weights. Even an exact policy evaluator can average over the wrong starts.
+We follow \citet{tang21ops} in evaluating the return of the selected policy. We adapt repeated splitting \citep{nie2022pipeline} and Identifiable Bellman Error Selection (IBES) \citep{liu2026ibes} as comparators. We test how record reuse affects both scores and deployment.
+
+\section{Approach}
+
+\subsection{Planning Under an Unknown Start}
+
+The discounted Markov decision process has 16 entrances and two $4\times4$ rooms. Each entrance leads with equal probability to its corresponding cell in either room. At any state, the agent can stop for a known payoff $u_s$ or continue. Continuing from a cell ends the episode with probability 0.25, moves to a neighbor with probability 0.30, or returns to an entrance with probability 0.45. In the \emph{home} graph it returns to the cell's own entrance. In the \emph{away} graph it returns to the next entrance in a random cycle. Both graphs preserve the number of incoming links to each entrance.
+
+After rewards and transitions change, the planner knows the new model. Each repair starts from continuation values $Q$ fitted to the old model with 4 or 32 observations per state. One backup writes
+\begin{equation}
+ Q_s \gets r_s+\gamma\sum_{z}P(z\mid s)\max\{u_z,Q_z\},
+ \label{eq:backup}
+\end{equation}
+where $\gamma=15/16$ and the sum omits terminal outcomes. The planner acts greedily when interrupted after a uniformly sampled integer number of writes from 24 through 72. Candidate schedules share the cutoff.
+
+\textbf{Gap} first updates the 32 cells in a fixed order, then the entrances by increasing old action gap $|Q_s-u_s|$. \textbf{Forecast} promotes the predicted entrance to the front of that entrance pass. Without a prediction it uses Gap. A second pass starts if time permits. Entrances depend only on interior values, so reordering them affects the policy only at cutoffs 33--47. This narrow window provides a controlled test with a small attainable gain.
+
+\subsection{Separating Planning from Evaluation}
+
+At each repair, let $x$ be the last observed request. The pool contains the $m$ recorded successors $y_1,\ldots,y_m$ of earlier occurrences of $x$, in order and with duplicates. Forecast normally copies $y_m$. \emph{Full reuse} draws a validation start uniformly from the pool. \emph{Exclusion} removes the copied record first. Empty pools fall back to uniform starts. \emph{Chronological validation} scores at the actual next request before adding it to the history.
+
+For two fixed interrupted policies, let $D(y)$ be the value of Forecast minus Gap starting at $y$. To isolate the copy's influence, delete either the copied record $c$ or another record $r$ from a pool of size $m\geq2$. If $S_{-j}$ is the mean of $D$ after deleting record $j$, then
+\begin{equation}
+ S_{-c}-S_{-r}=\frac{D(y_r)-D(y_c)}{m-1}.
+ \label{eq:identity}
+\end{equation}
+All shared terms cancel. Repeated successor labels stay eligible, and equal successors have exactly zero effect. With fewer than two records, both deletion rules use uniform starts. The sign depends on which starts benefit from the planner's priorities.
+
+\subsection{Selection and Deployment}
+
+A task comprises a layout, an old fit and 16 new requests after an initial history of length $H$. Requests evolve independently of the planner's actions. The planner runs each repair before observing the new request. We use one paired rollout per request or average policy values directly over the restart distribution. A panel of $N$ independent tasks selects Forecast if the mean summed score difference exceeds $10^{-11}$. Otherwise it selects Gap.
+
+Choices are frozen before testing. For graph $g$, let $q_{g,N}$ denote the fraction selecting Forecast and $\Delta_g$ its mean advantage over Gap at actual starts on independent deployment tasks. The change in selected return when the panel grows is
+\begin{equation}
+ \Delta J=\tfrac12\sum_g(q_{g,256}-q_{g,16})\Delta_g.
+ \label{eq:value}
+\end{equation}
+We take products before averaging graphs. A wrong ranking is most costly when the schedules differ appreciably in value. Conversely, even a large score change is harmless if it leaves the decision unchanged.
+
+To see why more validation can hurt, consider one graph where $\Delta_g<0$. Suppose independent task scores favor Forecast by mean $\mu>\epsilon=10^{-11}$ and have variance $\sigma^2$. By Chebyshev's inequality,
+\begin{equation}
+ \Pr(\text{select Gap})\leq
+ \frac{\sigma^2}{N(\mu-\epsilon)^2}.
+ \label{eq:concentrate}
+\end{equation}
+Thus the probability of a correct decision tends to zero. This argument does not require the error to grow monotonically at finite $N$. The empirical question is whether reuse actually reverses the sign of the mean and by enough to change decisions at feasible panel sizes.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{assets/history.pdf}
+\caption{\textbf{More tasks and longer histories have different effects.}
+\textbf{A.} Probability of choosing Forecast under uniform demand as the panel grows, at three probabilities of keeping the copied record. Bars are pointwise 95\% intervals.
+\textbf{B.} Full-reuse margins predicted using only $H=48$ data. The plot enlarges the region near zero. Shading shows pointwise 95\% uncertainty in each fitted curve. Open markers show fresh estimates at 448 and 1,536 with adjusted 99.17\% intervals. Positive margins favor Forecast.}
+\label{fig:history}
+\end{figure*}
+
+\section{Experiments and Results}
+
+Returns sum 16 discounted episode values. Except where indicated, $H=48$. The main panel-size studies use 128 independent blocks of 256 layouts, partitioned into smaller panels for paired comparisons. We resample complete blocks and independent deployment layouts in 20,000 bootstrap draws, keeping methods and graphs paired. Primary intervals use a Bonferroni adjustment within each study. The sequence of studies was adaptive, so the intervals have no joint guarantee across the project. Appendix~\ref{app:protocol} lists units, seeds and scoring rules.
+
+\subsection{The Error Follows the Copied Record}
+
+We start with independent uniform requests. We vary which record Forecast copies, exchanging the latest and second latest, then drawing a random pair of distinct records. Within each pair we hold the plans, pool size, interruption and rollout randomness fixed. Only the identity of the eligible record changes.
+
+\begin{table}[t]
+\caption{Equal-size deletion under uniform demand. The middle columns give Forecast selection rates (\%) with the copy kept or removed. The final column gives the return gain from removing it, in units of $10^{-3}$, with 99.17\% intervals.}
+\label{tab:identity}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Copied record & Kept & Removed & Return gain \\
+\midrule
+\tablerows{identity}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Removing the copied record helped at all three ages (Table~\ref{tab:identity}). With a random copy, the restart matched the prediction on 45.63\% of requests when the copy was kept and 6.06\% when it was removed. The actual next request matched on 6.15\%. Randomizing the age weakens an explanation based on recency alone.
+
+\subsection{More Tasks Can Reinforce a Wrong Ranking}
+
+We next retain the latest record with probability $p$, deleting the second latest in that case. Otherwise we delete the latest. This holds the pool size fixed. For $m\geq2$ the probability of drawing the copied record itself is $p/(m-1)$. Figure~\ref{fig:history}A uses direct scores averaged over this randomization. With $p=0$, increasing $N$ from 16 to 256 increased return by $0.001351$ $[0.000681,0.002069]$. With $p=0.25$, it reduced return by $0.001359$ $[0.000721,0.002029]$. Both intervals use the 99.17\% level.
+
+Does the same problem arise without deliberately manipulating retention? With full reuse and a single rollout, larger panels selected Forecast 99.6\% of the time, up from 72.6\%. Gap won on both graphs in deployment. Return fell from 16.72697 to 16.72529, a change of $-0.001683$ $[-0.002042,-0.001342]$. With exact averaging, every panel already chose Forecast at both sizes. Averaging away rollout noise can make the wrong decision effectively certain.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{assets/selectors.pdf}
+\caption{\textbf{Exclusion has no consistent advantage across workloads.} Each point compares the held-out return of excluding the copied record with a comparator at 256 tasks. Positive differences favor exclusion. Bars show 99.71\% paired intervals adjusted for 17 comparisons. Filled points indicate intervals excluding zero. The known-law reference has access to the true demand process.}
+\label{fig:selectors}
+\end{figure*}
+
+\subsection{Longer Histories Predict a Ranking Change}
+
+Under uniform demand, let $S_H$ be the probability that a prediction exists and $M_H$ the joint probability of a prediction and a matching full-pool restart. Both average over the 16 repairs. Label symmetry gives the expected summed margin on graph $g$ as
+\begin{equation}
+ \mu_g(H)=S_H b_g+(M_H-S_H/16)d_g,
+ \label{eq:model}
+\end{equation}
+where $b_g$ is the independent-start advantage given support and $d_g$ the extra advantage at a matching versus a distinct start, both on the 16-request scale. Appendix~\ref{app:count} derives these terms.
+
+Using only the record experiment at $H=48$, we predicted the first nonpositive margin at 343 past requests for home and 618 for away. We tested a length between them on fresh layouts. At $H=448$ the predicted margins were $-0.00198$ at home and $+0.00144$ away. The observed margins were $-0.00202$ and $+0.00147$, respectively (Figure~\ref{fig:history}B). The prediction succeeded on each graph. Gap still won on both graphs in deployment.
+
+At $H=1{,}536$ both margins were negative. The predicted match probability fell from 40.96\% at 48 to 7.23\%. The one-rollout return change from enlarging the panel was $+0.000463$ $[-0.000058,+0.000977]$. The long-history improvement in decisions remains uncertain.
+
+
+
+\subsection{Which Evaluator Should Choose the Schedule?}
+
+We repeated the comparison on new layouts and added two workloads. The \emph{mixture} gives equal weight to uniform requests, repetition and following a hidden cycle. The latter two follow their pattern with probability 0.75 and otherwise draw uniformly. Under \emph{skew}, requests are independent but four entrances receive 70\% of the probability mass.
+
+We compare full reuse, exclusion and chronology with three alternatives. Repeated splitting rebuilds the predictor on a subset and scores on a disjoint remainder four times. IBES fits a Bellman error estimator using extra simulator samples. A privileged reference integrates values against the true request distribution. The primary comparison fixes the number of validation histories. The methods require different amounts of computation.
+
+\begin{table}[t]
+\caption{Selection error (\%) at 256 validation tasks. A decision is counted as an error when it selects the schedule with lower independent deployment mean on that graph. Gap wins under uniform demand and Forecast under the other two workloads.}
+\label{tab:rules}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Validation rule & Uniform & Mixture & Skew \\
+\midrule
+\tablerows{errors}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Independent uniform demand.}
+Full reuse estimated a Forecast advantage of $+0.05223$ against a held-out difference of $-0.00727$. Exclusion estimated $-0.00604$. Its return exceeded full reuse by $0.00511$ $[0.00300,0.00744]$. The larger-panel loss replicated on this fresh sample. Expanding full reuse from 16 to 256 tasks cost $0.00180$ $[0.00103,0.00258]$, whereas exclusion gained $0.00067$ $[0.00006,0.00138]$.
+
+\paragraph{Popularity reverses the decision cost.}
+Under skew, copying is useful even though there is no temporal dependence. A popular entrance often follows the current request by chance and is likely to occur again. Full reuse overstated Forecast's advantage by $0.03605$. Exclusion reduced this error to $-0.00016$ but selected the weaker schedule more often (Table~\ref{tab:rules}). Its return fell by $0.00152$ $[0.00031,0.00292]$ relative to full reuse. On the mixture, both methods chose Forecast more than 98\% of the time.
+
+\paragraph{A different prediction rule.}
+A separate control provided three predictor records per entrance, sampled directly from the demand process. The planner promoted their distinct successors in frequency order. Drawing validation starts from an independent triplet instead of the predictor triplet reduced the score margin on every workload. Yet it improved deployment by $0.00956$ under uniform demand and reduced it by $0.00525$ on the mixture and $0.00570$ under skew. The reversal therefore extends beyond copying a single successor.
+
+\paragraph{Matched rollout counts.}
+Exclusion had no clear return advantage over chronology or repeated splitting (Figure~\ref{fig:selectors}). One concern is that the four splits use more rollouts. A post hoc paired reanalysis gave both splitting and exclusion four draws per request. Under uniform demand their error rates were 23.8\% and 17.2\%, respectively. Exclusion gained $0.000331$ $[-0.000201,+0.000956]$ at 99.17\% coverage. Splitting also rebuilds the predictor, so equal rollout counts leave different planning costs.
+
+\subsection{Does the Effect Survive Stronger Replay?}
+
+We now change the candidate schedules. Prioritized sweeping updates the largest absolute Bellman residual. EVB multiplies the gain from a local change of action by expected discounted visits under the current policy. We compare uniform starts with a belief that puts 75\% of its mass on the predicted entrance and spreads the rest uniformly.
+
+\begin{table}[t]
+\caption{Mean held-out return of each fixed schedule for 16 requests at equal backup counts. EVB can update any state. The column labels describe the actual demand process.}
+\label{tab:arms}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Schedule & Uniform & Mixture & Skew \\
+\midrule
+\tablerows{schedules}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At equal backup counts, sweeping gained $0.741$--$0.747$ over Gap and forecast EVB gained $0.855$--$0.857$ (Table~\ref{tab:arms}). These gains dwarf the cost of the original selection error. Priority computation is substantial. On one CPU, median time for 16 repairs was about 1.4\,ms for Gap, 3.3\,ms for sweeping and 20\,ms for EVB. Equal backup counts therefore answer a different question from equal elapsed time.
+
+\begin{table}[t]
+\caption{Effect of increasing the panel from 16 to 256 tasks under uniform demand in a fresh EVB experiment. Values are return changes in units of $10^{-3}$ with 99.58\% intervals. Each row uses direct scoring and compares sizes within one rule.}
+\label{tab:evb}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Eligible states & Rule & Change & Interval \\
+\midrule
+\tablerows{evb}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+In a five-way comparison, every evaluator chose an EVB variant at least 98.4\% of the time. Neither original schedule was selected. Within the EVB pair, full reuse raised the forecast margin over chronology by $0.000776$ under uniform demand. Exclusion's return gain was only $0.000064$ $[-0.000124,+0.000297]$.
+
+A fresh test used 1,024 deployment layouts and two pairs of EVB schedules. With unrestricted updates, the forecast and uniform beliefs produced nearly identical returns on uniform demand. Their difference was $+0.000090$ with a pointwise 95\% interval of $[-0.000176,+0.000359]$. The estimated effect of increasing panel size remained close to zero (Table~\ref{tab:evb}).
+
+Restricting EVB to ordering entrances after the common interior pass made the prediction consequential. Forecast EVB lost $0.00236$ against uniform EVB. Full reuse raised selection of the weaker schedule from 94.1\% to 100\% as panels grew. Exclusion reduced it from 42.5\% to 24.6\%. Both rules benefited from larger panels under the structured mixture.
+
+With one rollout, 26.8\% of small exclusion panels tied. Awarding ties to uniform EVB gave a return change of $-0.000150$. Splitting ties equally gave $+0.000160$. The exclusion benefit in Table~\ref{tab:evb} is specific to direct scoring.
+
+\subsection{Limitations and Transfer}
+
+The model is small, the changed dynamics are known, and actions cannot change later requests. A check with historical web traffic transferred only the order of category requests from 1,544 long user-days \citep{heckerman1999msnbc}. With counts preserved, shuffling each sequence reduced Forecast's advantage by $0.02191$ $[0.01564,0.02881]$. Both deletion rules chose Forecast in every observed-order panel. Only 0.156\% of user-days met the length requirement. This check shows that sequence order contributed beyond popularity in the simulator. The returns cannot predict the effect of an intervention on visitors.
+
+Restricting EVB changes both when states become eligible and whether they can be revisited. The comparison cannot identify which change explains the greater sensitivity. Near ties also make the identity of the better fixed schedule uncertain. This is why we emphasize returns for unrestricted EVB.
+
+In the original experiment, selection error rose by 27 percentage points but cost only 0.01\% of total return. The two policies can differ at just 15 of 49 cutoffs. Other interruption laws may weight those decisions differently.
+
+A useful next experiment would give each planner the same time budget, including priority computation. Each would record its policy after every completed backup. Sampling common deadlines from those traces would reveal whether EVB still beats the simpler orders when its occupancy solves consume part of the available time. The current timing measurements alone cannot answer that question.
+
+\section{Conclusion}
+
+Validation can reward a forecast simply because the evaluator reuses the record that produced it. More tasks sharpened this error. Longer histories diluted it and changed rankings as predicted, but the gain in deployment remained uncertain. Report score error, decision frequency and held-out cost separately. Where feasible, score frozen plans at the next actual request and retain fixed schedules as baselines.
+
+\clearpage
+\urlstyle{same}
+\bibliography{paper}
+\bibliographystyle{icml2026}
+
+\appendix
+\section{Team Contributions}
+\TeamStatement
+
+\input{appendix}
+\end{document}

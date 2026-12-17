@@ -1,0 +1,120 @@
+\section{Counting Matching Restarts}
+\label{app:count}
+
+Consider $K$ equally likely labels drawn independently of the task. At a repair with $h$ requests in the history, condition on the current label $x$. Among the preceding $n=h-1$ labels, the number of occurrences of $x$ is $m\sim\mathrm{Binomial}(n,1/K)$. Write $p_m(n)$ for its mass function.
+
+Conditional on $m$, the occurrences are a uniform subset of positions. The $m+1$ gaps before, between and after them form a uniform weak composition of $n-m$. The final gap ends at the current $x$. A recorded successor is $x$ exactly when its following gap is zero. For two specified records the probability that both gaps are zero is $\binom{n-2}{m-2}/\binom{n}{m}$. For two positive gaps, subtract one from each to get $\binom{n-2}{m}/\binom{n}{m}$. Given two positive gaps their first labels agree with probability $1/(K-1)$. Thus for $m\geq 2$ the match probability of two distinct records is
+\begin{equation}
+ r_m=\frac{m(m-1)+(n-m)(n-m-1)/(K-1)}{n(n-1)}.
+\end{equation}
+
+A uniform restart selects the copy itself with probability $1/m$. For $m=1$ it always matches. For $m=0$ there is no prediction. With $\langle\cdot\rangle_H$ denoting the average over $h=H,\ldots,H+15$,
+\begin{align}
+ S_H &= \left\langle 1-p_0(n)\right\rangle_H,\\
+ M_H &= \left\langle\sum_{m=1}^n p_m(n)
+ \left[\frac{1}{m}+\frac{m-1}{m}r_m\right]\right\rangle_H.
+\end{align}
+The code checks all strings with $K=2,3,4$ and $n=2,\ldots,7$.
+
+For a uniform predicted label, let $a$ and $c$ be 16 times the mean policy difference $D$ at the predicted label and at a uniformly chosen distinct label, respectively. We average over layout, fit and cutoff on one graph. Conditional on a match, the predicted label is uniform. Conditional on a mismatch, all ordered distinct pairs are equally likely. Therefore the expected score is $M_H a+(S_H-M_H)c$. Setting $d=a-c$ and $b=c+d/K$ gives Equation~\eqref{eq:model} at $K=16$.
+
+\section{Reproduction Protocol}
+\label{app:protocol}
+
+\begin{table*}[t]
+\caption{Study identifiers in the accompanying code. Validation counts give independent panels or blocks times tasks per block. The two start columns give the first integer layout ID for validation and deployment. Each ID range is consecutive. F uses four layouts per user-day. J reuses H. The last column gives the number of adjusted comparisons in that study.}
+\label{tab:map}
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Study & File prefix & Validation & Start ID & Held out & Start ID & Bootstrap seed & Tests \\
+\midrule
+A \enspace Record identity & \code{record} & $256\times64$ & 7000000 & 256 & 7100000 & 688651 & 6 \\
+D \enspace Three records & \code{overlap} & $256\times64$ & 7400000 & 256 & 7500000 & 688654 & 6 \\
+E \enspace Retention & \code{size} & $128\times256$ & 7600000 & 256 & 7700000 & 688655 & 6 \\
+F \enspace User sequences & \code{traffic} & $32\times32$ & 7800000 & 520 & 7804096 & 688656 & 4 \\
+G \enspace History length & \code{length} & $128\times256$ & 7900000 & 256 & 8000000 & 688657 & 6 \\
+H \enspace Evaluators & \code{h} & $128\times256$ & 8100000 & 256 & 8200000 & 688659 & 17 \\
+I \enspace Schedules & \code{i} & $128\times64$ & 8300000 & 256 & 8400000 & 688660 & 12 \\
+J \enspace Matched draws & \code{j} & H & H & H & H & 688662 & 6 \\
+K \enspace EVB panel size & \code{k} & $128\times256$ & 8600000 & 1,024 & 8700000 & 688663 & 12 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\subsection{Fitting and Testing the History Model}
+
+In A, let $U,F$ be the integrated uniform and full-reuse margins. For each graph, $b=U/S_{48}$ and $d=(F-U)/(M_{48}-S_{48}/16)$. The coefficients $(b,d)$ were $(-0.003705,0.15041)$ away and $(-0.008238,0.18310)$ at home. For each of 20,000 bootstrap draws of A's panels (seed 688658) we calculated the first integer $H$ in $[48,1536]$ with nonpositive margin. All draws crossed within the grid. The pointwise 95\% ranges were $[544,713]$ away and $[323,365]$ at home. The crossings are model estimates. The simulation tested only three lengths.
+
+G used independent new layouts. The three histories were nested suffixes of the same stream, sharing the next 16 requests. For the score test we averaged over starts, trajectories and all 49 cutoffs. The decision test sampled one cutoff and used common rollout randomness per repair. The distinction matters because thresholding a mean is nonlinear.
+
+\begin{table}[t]
+\caption{Model predictions from A and fresh integrated margins in G in units of $10^{-3}$. The 99.17\% intervals cover uncertainty in G's means. They do not include fitting uncertainty in A.}
+\label{tab:predict}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rlrr@{}}
+\toprule
+$H$ & Graph & Predicted & Fresh estimate and interval\\
+\midrule
+\tablerows{predictions}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Simulator and Planning}
+
+The old continuation reward at each cell is uniform on $[0.34,0.46]$. It drops by $0.20$ in one half of each room and $0.08$ in the other, with a vertical split in one room and a horizontal split in the other. Entrances have zero continuation reward. Stop payoffs are uniform on $[0.92,1.18]$ at cells and $[0.95,1.30]$ at entrances. Stopping is terminal. Each cell is assigned one entrance, independently permuted within each room.
+
+Before the change, a continuing cell terminates with probability $1/4$. Conditional on survival it diverts to a randomly assigned entrance with probability $0.30$ and otherwise moves uniformly among its grid neighbors. The new diversion probability conditional on survival is $0.60$. The unconditional probabilities in Section~3 multiply by $0.75$. Away and home share old estimates, cell rewards and neighbor structure. Old transition frequencies are fitted from samples and solved by policy iteration. The continuing action wins exact ties. Within-room traversal uses the fixed order returned by \code{replay_model.traversal}.
+
+For a stopped planning policy $\pi$, let $P_\pi$ be the transition matrix on nonterminal states with zero rows for stop actions. The reward vector $r_\pi$ includes stopping payoffs. Direct evaluation solves
+\begin{equation}
+  (I-\gamma P_\pi)V^\pi=r_\pi.
+\end{equation}
+The simulator checks residuals below $10^{-10}$. Paired rollouts share random uniforms by step, with each policy following its own transitions. Independent deployment uses exact values at actual requested entrances. For synthetic workloads each held-out layout averages two fits and 16 histories per fit per underlying process. F keeps its four layout replicates together.
+
+\subsection{Selectors and Replay Priorities}
+
+\paragraph{Restart rules.}
+A swaps two deletion indices and couples the common entries in the remaining pools. E interpolates the two expected scores at $p=0,0.09,0.25,1$. For A and E, the cutoff remains sampled when averaging starts and policies' trajectory returns. D instead samples two independent triplets for every label from its transition law. Distinct training successors are ordered by decreasing count with ties settled by first occurrence. All three predictor records or all three unseen records supply validation starts for the comparison in Section~4.4.
+
+\paragraph{Splitting and IBES.}
+For $m\geq 2$, H uniformly samples $\lceil m/2\rceil$ records without replacement. It forecasts from the latest training index and draws a restart uniformly from the remainder. For $m<2$ it uses the exclusion fallback. It averages four splits and deploys the chosen scheduler with the whole history. J pairs these scores with four draws under exclusion. The predictor is fixed for exclusion and changes across splits.
+
+The IBES adaptation draws eight fitting transitions and eight independent validation transitions per continuing state from the changed simulator. It reuses these draws for all candidate tables on a layout. For temporal differences $\delta=r+\gamma\max(Q_{s'},u_{s'})-Q_s$, the fitted regressor $f$ is either a per-state mean or one mean per room and one for entrances. We select the fit with smaller held-out squared error and prefer lower training averages of $2f\delta-f^2$. This objective has different units and additional simulator access, so we compare its selected return to those of the other methods.
+
+\paragraph{Dynamic priorities.}
+Sweeping uses the largest absolute residual of Equation~\eqref{eq:backup}, refreshing affected predecessors. EVB computes discounted visitation $w$ under each start belief $\rho$ from $(I-\gamma P_\pi)^{\mathsf{T}}w=\rho$. If $Q'_s$ is the proposed continuation value, its priority is
+\begin{equation}
+ w_s(\mathbf{1}_{Q'_s\ge u_s}-\mathbf{1}_{Q_s\ge u_s})(Q'_s-u_s).
+\end{equation}
+Residual, then state index break ties. Uniform EVB assigns mass $1/16$ to each entrance. Forecast EVB uses $0.75$ times a point mass on the predicted entrance plus $0.25$ times the uniform law, reverting to uniform without a forecast. In K the restricted pair orders the entrances without replacement. It shares the original policies outside cutoffs 33--47.
+
+\paragraph{Timing.}
+The timing worker uses process CPU time for 16 repairs on 24 layouts and both graphs. After a warm-up, each run takes the median of three calls in randomized order, then the median across 48 conditions. Repair includes priority computation. Scoring is timed separately.
+
+\subsection{Sampling and Uncertainty}
+
+Each layout index and a named random stream determine all randomizations. The base key in \code{replay_core.rng_for} is 688581. The Bellman simulator uses a NumPy seed sequence with 688661, layout and fit. Each selection batch is frozen and hashed before deployment. Pilot layouts are disjoint and excluded. At each width, consecutive nonoverlapping panels partition the same block. For example, 256 tasks give sixteen small panels of 16 and one large panel. The graphs share layouts and remain paired.
+
+We independently resample validation blocks and test layouts, recomputing Equation~\eqref{eq:value} in each draw. For $L$ primary comparisons in a study we take the percentiles at $0.025/L$ and $1-0.025/L$ as probability levels. Secondary estimates use pointwise 95\% intervals. J is a post hoc comparison of H's decisions. A zero-width interval from identical choices provides no evidence of equivalence.
+
+\paragraph{Trace transfer.}
+The source is the September 28, 1999 MSNBC.com category sequence archive \citep{heckerman1999msnbc}. We combined the two sports categories to obtain 16 labels. Of 989,818 rows, 1,544 contain at least 64 events. After a fixed shuffle, the first 1,024 rows supply validation and the remaining 520 supply deployment. Each row contributes its first 48 events for the initial history and its next 16 for scoring. For each layout a random bijection maps categories to entrances. The paired control permutes the 64 events within the row. Graphs, layouts and category maps stay fixed. Direct scores average all 49 cutoffs.
+
+\section{Recovering the Reported Results}
+\label{app:recover}
+
+The supplement includes the experiment code and saved observations from commit \code{89c802f}. From the archive root, use Python 3.11 on a workstation or compute node.
+
+\begin{verbatim}
+pip install -r requirements.txt
+python scripts/check.py --figures
+python report/evidence.py
+\end{verbatim}
+
+The checker verifies SHA-256 hashes, runs a synthetic control and reconstructs 98 adjusted comparisons from saved units to tolerance $10^{-12}$. Table~\ref{tab:map} accounts for 75. The remaining 23 concern separate interruption studies B and C. The final command renders the paper's plots and tables from unrounded CSV files. Figure~\ref{fig:example} is a worked example.
+
+Under \code{results/}, see \code{report/} for A--G, \code{comparison/} for H--I and \code{followup/} for J--K. Append \code{_primary.csv} to a prefix for the adjusted estimates. A claim-by-claim index is in \code{report/README.md}.
+
+Full simulation requires the UCI archive for F. Follow \code{docs/reproduction.md} for the checksum and Slurm commands. Each worker uses one CPU and 1\,GiB. The launcher repeats each experiment separately and compares the outputs. J reads the original H archive.

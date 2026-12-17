@@ -14,6 +14,7 @@ Longer histories dilute the influence of the copied record. Excluding it improve
 
 ## Explore the evidence
 
+- [ICML-format report](report/advance-replay.pdf) and [guide to the tables and figures](report/README.md) connect the main claims to the archived results.
 - [Experimental design and findings](docs/experiments.md) covers the mechanism, competing methods, follow-up tests and limitations.
 - [Reproduction guide](docs/reproduction.md) maps studies A–K to source files, sampling units, seeds and commands.
 - [Results](results/) contains the paired observations, frozen decisions and tables behind the [figures](figures/).

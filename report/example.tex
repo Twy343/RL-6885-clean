@@ -1,0 +1,27 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\footnotesize]
+  \node[anchor=west,text=Ink,font=\sffamily\bfseries\footnotesize] at (0,81)
+      {Observed requests};
+  \node[anchor=east,text=Muted] at (226,81) {Next start hidden};
+  \foreach \pos/\name in {15/A,54/B,93/A,132/C,171/A,210/?}{
+     \node[draw=Ink!50,minimum width=25pt,minimum height=17pt,
+        inner sep=1pt,rounded corners=1pt,text=Ink] at (\pos,62) {\name};
+  }
+  \foreach \pos in {15,54,93,132,171}{
+     \draw[->,color=Muted] (\pos+13,62) -- (\pos+25,62);
+  }
+  \node[draw=Rust,fill=Rust!10,text=Rust,minimum width=25pt,
+    minimum height=17pt,inner sep=1pt,rounded corners=1pt] at (132,62) {\textbf{C}};
+  \draw[->,line width=1.1pt,color=Rust] (106,62) -- (118,62);
+  \draw[color=Rust] (81,51) -- (81,48) -- (144,48) -- (144,51);
+  \node[anchor=north,text=Rust] at (112.5,47) {Copied transition};
+  \draw[Ink!20] (2,31) -- (224,31);
+  \node[anchor=west,text=Ink] at (0,21) {Validation draws from \{B, C\}};
+  \node[anchor=east,text=Rust] at (226,21) {\textbf{50\%} C};
+  \node[anchor=west,text=Ink] at (0,7) {Deployment draws from 16 labels};
+  \node[anchor=east,text=Ink] at (226,7) {\textbf{6.25\%} C};
+\end{tikzpicture}
+\caption{An example with independent uniform requests. The latest recorded successor of A is C. Forecast prioritizes C, then full reuse gives C eight times its true probability as a start.}
+\label{fig:example}
+\end{figure}
