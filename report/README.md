@@ -5,7 +5,7 @@ The [PDF](advance-replay.pdf) has five pages of main text. The references, team 
 
 ## Check the numbers
 
-From the top of the full grading archive, run on a workstation or CPU compute node with Python 3.11.
+From the repository root, run on a workstation or CPU compute node with Python 3.11.
 
 ```bash
 python -m pip install -r requirements.txt
