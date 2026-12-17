@@ -1,0 +1,5 @@
+# Preserve the original whitespace in the ICML distribution.
+algorithm.sty whitespace=-blank-at-eof
+algorithmic.sty whitespace=-blank-at-eol,-blank-at-eof
+fancyhdr.sty whitespace=-blank-at-eol
+icml2026.bst whitespace=-blank-at-eol
