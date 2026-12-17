@@ -18,7 +18,7 @@ of total return.
 
 Longer histories dilute the influence of the copied record. Excluding it improves selection under uniform demand but can reduce return when requests concentrate on a few entrances. With unrestricted expected-value replay, the effect of increasing validation under uniform demand remains uncertain.
 
-## Explore the evidence
+## Evidence
 
 - [Project report](report/advance-replay.pdf) and [guide to the tables and figures](report/README.md) connect the main claims to the archived results.
 - [Experimental design and findings](docs/experiments.md) covers the mechanism, competing methods, follow-up tests and limitations.
