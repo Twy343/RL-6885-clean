@@ -2,11 +2,6 @@
 
 The [PDF](advance-replay.pdf) has five pages of main text. The references, team statement, derivation, settings and reproduction guide follow on pages 6–8. The numerical release is commit `89c802fb0d4a422a8e6c35410cd7c70f9d94d8b5`.
 
-## Build the paper
-
-The paper uses the [official ICML 2026 style](https://icml.cc/Conferences/2026/AuthorInstructions) in preprint mode. The class-project notice is set in `main.tex`. The five style and bibliography support files come from the [conference archive](https://media.icml.cc/Conferences/ICML2026/Styles/icml2026.zip). The source includes pre-rendered vector figures, table bodies and a stand-alone bibliography, so building the PDF requires no experiment data.
-
-Run `tectonic main.tex` from this directory (tested with Tectonic 0.17.0). Alternatively, open `main.tex` in a LaTeX project with XeLaTeX and BibTeX. The title block and contribution text share `authors.tex`. Confirm author names, order and individual roles before submission.
 
 ## Check the numbers
 
