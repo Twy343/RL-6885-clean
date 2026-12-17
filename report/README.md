@@ -1,10 +1,11 @@
 # When More Validation Selects a Worse Replay Schedule
 
-The [PDF](advance-replay.pdf) has five pages of main text. The references, team statement, derivation, settings and reproduction guide follow on pages 6–8. The numerical release is commit `89c802fb0d4a422a8e6c35410cd7c70f9d94d8b5`.
+The [report](advance-replay.pdf) presents the experimental design,
+theoretical analysis, results and reproduction protocol.
+The numerical results correspond to commit `89c802fb0d4a422a8e6c35410cd7c70f9d94d8b5`.
 
 
-## Check the numbers
-
+## Reproducing the Results
 From the repository root, run on a workstation or CPU compute node with Python 3.11.
 
 ```bash
@@ -17,8 +18,7 @@ The checker validates the 86 archived files and reconstructs 98 adjusted compari
 
 For the full Slurm workflow and data source, see [Reproduction](../docs/reproduction.md). The external UCI archive is only needed for simulating the trace study from scratch. The [experiment guide](../docs/experiments.md) includes two additional interruption studies B and C. Their 23 adjusted comparisons are outside the main paper.
 
-## Map from claims to results
-
+## Mapping Report Claims to Experimental Results
 Paths below are relative to `results/`. All filenames in the last column have a `.csv` extension. The worker prefix is `src/report_`. The study A worker is `records.py`, and J reuses H's archived decisions. For each study, `*_primary.csv` lists the adjusted means, lower and upper bounds, ordered halves, confidence levels and direction tests. Other interval tables use pointwise 95% bounds.
 
 | Paper location | Study and directory | Files and selection |
